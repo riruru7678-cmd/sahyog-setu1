@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DBTReady — Animated & Functional Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .page {
+      display: none;
+    }
+    .page.active {
+      display: block;
+      animation: fadeInUp 0.5s ease-out;
+    }
+    .navlink.active {
+      background-color: #4338ca; /* indigo-700 */
+      color: white;
+    }
+    .gradient-text {
+      background: linear-gradient(45deg, #4f46e5, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .btn {
+      transition: all 0.2s ease-in-out;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .card {
+      transition: all 0.3s ease-in-out;
+    }
+    .card:hover {
+      transform: scale(1.03);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    .notification-badge {
+        animation: pulse 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div class="max-w-7xl mx-auto p-4 md:p-6">
+    <header class="flex items-center justify-between mb-8 sticky top-4 z-50 bg-white/70 backdrop-blur-lg p-4 rounded-2xl shadow-md">
+      <div class="flex items-center gap-4">
+        <h1 class="text-3xl font-extrabold gradient-text cursor-pointer" onclick="navigate('/')">DBTReady</h1>
+        <nav class="hidden md:flex gap-1 text-sm text-slate-700">
+          <a href="#/" class="navlink px-3 py-2 rounded-lg font-semibold" onclick="navigate('/')">Home</a>
+          <a href="#/learn" class="navlink px-3 py-2 rounded-lg font-semibold" onclick="navigate('/learn')">Learn</a>
+          <a href="#/dbt" class="navlink px-3 py-2 rounded-lg font-semibold" onclick="navigate('/dbt')">DBT Check</a>
+          <a href="#/volunteer" class="navlink px-3 py-2 rounded-lg font-semibold" onclick="navigate('/volunteer')">Volunteer</a>
+        </nav>
+      </div>
+      <div id="auth-container" class="flex items-center gap-3">
+        </div>
+    </header>
+
+    <main id="app" class="min-h-[70vh]">
+      </main>
+  </div>
+
+  <script>
+    // --- ADVANCED SINGLE-PAGE APP LOGIC ---
+
+    // 1. In-Memory Database & localStorage Simulation
+    let DB = {
+      users: [],
+      tickets: [],
+      currentUser: null,
+    };
+
+    const saveState = () => {
+      localStorage.setItem('DBTReadyDemo', JSON.stringify(DB));
+    };
+
+    const loadState = () => {
+      const savedState = localStorage.getItem('DBTReadyDemo');
+      if (savedState) {
+        DB = JSON.parse(savedState);
+      } else {
+        // Pre-populate with some data if nothing is saved
+        DB.tickets = [
+            { id: 101, by: 'Initial User', for: 'bank', type: 'KYC', status: 'Pending' },
+            { id: 102, by: 'Another User', for: 'bank', type: 'Scholarship', status: 'Pending' }
+        ];
+      }
+    };
+    
+    // --- MOCK DATA & TEMPLATES ---
+    const courseData = [
+      {id:1,title:'Intro to DBT & Aadhaar Seeding',len:'12 min',desc:'What DBT is and how seeding works.'},
+      {id:2,title:'KYC Process & Verification',len:'15 min',desc:'Documents, common issues and fixes.'},
+      {id:3,title:'Banking Basics for Students',len:'10 min',desc:'IFSC, accounts, linking for DBT.'},
+    ];
+
+    const getIcon = (name) => {
+        const icons = {
+            learn: `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v11.494m-9-5.747h18"/></svg>`,
+            dbt: `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>`,
+            kyc: `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 012-2h4a2 2 0 012 2v1m-4 0h4"/></svg>`,
+            volunteer: `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M15 21a6 6 0 00-9-5.197M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>`
+        };
+        return icons[name] || '';
+    };
+
+    const pages = {
+      '/': `
+        <div class="text-center">
+          <h2 class="text-4xl md:text-5xl font-extrabold gradient-text">Unlock Your Scholarships Seamlessly.</h2>
+          <p class="mt-4 max-w-2xl mx-auto text-slate-600">Ensure your bank account is DBT-Ready. We provide the tools, learning, and support to get you verified and paid on time.</p>
+        </div>
+        <div class="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="card bg-white p-6 rounded-2xl shadow-lg text-center cursor-pointer" onclick="navigate('/learn')">
+            ${getIcon('learn')}
+            <h3 class="mt-4 font-bold text-xl text-indigo-700">Learn</h3>
+            <p class="mt-2 text-sm text-slate-600">Interactive courses on DBT, KYC, and Aadhaar seeding.</p>
+          </div>
+          <div class="card bg-white p-6 rounded-2xl shadow-lg text-center cursor-pointer" onclick="navigate('/dbt')">
+            ${getIcon('dbt')}
+            <h3 class="mt-4 font-bold text-xl text-blue-700">Check DBT Status</h3>
+            <p class="mt-2 text-sm text-slate-600">Run a simulated check on your Aadhaar-linked account.</p>
+          </div>
+          <div class="card bg-white p-6 rounded-2xl shadow-lg text-center cursor-pointer" onclick="DB.currentUser ? navigate('/' + DB.currentUser.role) : navigate('/login')">
+             ${getIcon('kyc')}
+            <h3 class="mt-4 font-bold text-xl text-emerald-700">My Portal</h3>
+            <p class="mt-2 text-sm text-slate-600">Access your role-specific dashboard (Student, Bank, etc).</p>
+          </div>
+          <div class="card bg-white p-6 rounded-2xl shadow-lg text-center cursor-pointer" onclick="navigate('/volunteer')">
+            ${getIcon('volunteer')}
+            <h3 class="mt-4 font-bold text-xl text-yellow-600">Get Help</h3>
+            <p class="mt-2 text-sm text-slate-600">Connect with a DBT Sahayak volunteer for assistance.</p>
+          </div>
+        </div>
+        <div class="mt-10 bg-white p-8 rounded-2xl shadow-lg">
+          <h3 class="font-bold text-xl text-center">Official Government Portals</h3>
+          <div class="mt-6 flex flex-wrap justify-center gap-4">
+            <a href="https://scholarships.gov.in/" target="_blank" rel="noopener noreferrer" class="btn bg-indigo-600 text-white px-5 py-3 rounded-lg font-semibold">National Scholarship Portal</a>
+            <a href="https://dbtbharat.gov.in/" target="_blank" rel="noopener noreferrer" class="btn bg-blue-600 text-white px-5 py-3 rounded-lg font-semibold">DBT Bharat Portal</a>
+            <a href="https://myaadhaar.uidai.gov.in/bank-seeding-status" target="_blank" rel="noopener noreferrer" class="btn bg-emerald-600 text-white px-5 py-3 rounded-lg font-semibold">Check Aadhaar & Bank Linking</a>
+          </div>
+        </div>
+      `,
+      '/learn': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl">
+          <h2 class="text-3xl font-bold gradient-text">Learning Hub</h2>
+          <p class="mt-2 text-slate-600">Bite-sized courses to help you understand the essentials.</p>
+          <div id="course-container" class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${courseData.map(c => `
+              <div class="border p-6 rounded-xl bg-slate-50 hover:shadow-md transition-shadow">
+                <h4 class='font-bold text-lg text-indigo-800'>${c.title}</h4>
+                <p class='text-sm text-slate-500 font-semibold mt-1'>${c.len}</p>
+                <p class='mt-3 text-sm'>${c.desc}</p>
+                <button class='btn mt-4 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold' onclick="alert('Starting course: ${c.title}')">Start Course</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `,
+      '/dbt': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl max-w-2xl mx-auto">
+          <h2 class="text-3xl font-bold gradient-text">DBT Status Check (Simulation)</h2>
+          <p class="mt-2 text-slate-600">In a real application, this would securely connect to the NPCI mapper.</p>
+          <div class="mt-6">
+            <label class="font-semibold">Enter Mock Aadhaar Number</label>
+            <input id="dbt-input" class="w-full border p-3 rounded-lg mt-2" placeholder="e.g., 1234 5678 9012" />
+            <button class="btn w-full mt-4 px-4 py-3 bg-blue-600 text-white rounded-lg font-semibold" onclick="runDbtCheck()">Check Status</button>
+            <div id="dbt-result" class="mt-6"></div>
+          </div>
+        </div>
+      `,
+       '/volunteer': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl">
+          <h2 class="text-3xl font-bold gradient-text">DBT Sahayak Volunteer Portal</h2>
+           <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="font-bold text-xl">Request Assistance</h3>
+                    <p class="text-sm text-slate-500 mt-1">If you are stuck, a volunteer can help.</p>
+                    <input id="assist-name" class="w-full border p-3 rounded-lg mt-4" placeholder="Your Full Name" />
+                    <select id="assist-issue" class="w-full border p-3 rounded-lg mt-2 bg-white">
+                        <option>KYC Application Help</option>
+                        <option>DBT Seeding Form Help</option>
+                        <option>Scholarship Application Issue</option>
+                    </select>
+                    <button class="btn w-full mt-3 bg-yellow-500 text-white font-semibold py-3 rounded-lg" onclick="requestAssistance()">Submit Request</button>
+                </div>
+                <div>
+                    <h3 class="font-bold text-xl">Become a Volunteer</h3>
+                    <p class="text-sm text-slate-500 mt-1">Join us to help students and farmers in your community.</p>
+                    <input id="volunteer-name" class="w-full border p-3 rounded-lg mt-4" placeholder="Your Full Name" />
+                    <input id="volunteer-contact" class="w-full border p-3 rounded-lg mt-2" placeholder="Your Email or Phone" />
+                    <button class="btn w-full mt-3 bg-indigo-600 text-white font-semibold py-3 rounded-lg" onclick="signupAsVolunteer()">Sign Up Now</button>
+                </div>
+           </div>
+           <div id="volunteer-result" class="mt-6"></div>
+        </div>
+      `,
+      '/login': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto">
+          <h2 class="text-3xl font-bold gradient-text">Sign In</h2>
+          <div class="mt-6">
+            <label class="font-semibold">Username (full name)</label>
+            <input id="login-name" class="w-full border p-3 rounded-lg mt-2" />
+            <label class="font-semibold mt-4 block">Password (use "123")</label>
+            <input id="login-pass" type="password" class="w-full border p-3 rounded-lg mt-2" value="123" />
+            <button class="btn w-full mt-4 py-3 bg-indigo-600 text-white rounded-lg font-semibold" onclick="login()">Sign In</button>
+            <p class="text-center mt-4 text-sm">Don't have an account? <a href="#/signup" class="text-indigo-600 font-semibold" onclick="navigate('/signup')">Sign Up</a></p>
+            <div id="login-result" class="mt-4 text-center"></div>
+          </div>
+        </div>
+      `,
+      '/signup': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto">
+          <h2 class="text-3xl font-bold gradient-text">Create an Account</h2>
+          <div class="mt-6">
+            <label class="font-semibold">Full Name</label>
+            <input id="signup-name" class="w-full border p-3 rounded-lg mt-2" />
+            <label class="font-semibold mt-4 block">Select Your Role</label>
+            <select id="signup-role" class="w-full border p-3 rounded-lg mt-2 bg-white">
+                <option value="student">Student</option>
+                <option value="farmer">Farmer</option>
+                <option value="bank">Bank Employee</option>
+            </select>
+            <label class="font-semibold mt-4 block">Password (use "123")</label>
+            <input id="signup-pass" type="password" class="w-full border p-3 rounded-lg mt-2" value="123" />
+            <button class="btn w-full mt-4 py-3 bg-indigo-600 text-white rounded-lg font-semibold" onclick="signup()">Create Account</button>
+            <p class="text-center mt-4 text-sm">Already have an account? <a href="#/login" class="text-indigo-600 font-semibold" onclick="navigate('/login')">Sign In</a></p>
+            <div id="signup-result" class="mt-4 text-center"></div>
+          </div>
+        </div>
+      `,
+      '/student': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl">
+          <h2 class="text-3xl font-bold gradient-text">Student Portal</h2>
+          <div id="student-dashboard" class="mt-6"></div>
+        </div>
+      `,
+      '/farmer': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl">
+          <h2 class="text-3xl font-bold gradient-text">Farmer Portal</h2>
+          <div id="farmer-dashboard" class="mt-6"></div>
+        </div>
+      `,
+      '/bank': `
+        <div class="bg-white p-8 rounded-2xl shadow-xl">
+          <h2 class="text-3xl font-bold gradient-text">Bank Employee Portal</h2>
+          <div id="bank-dashboard" class="mt-6"></div>
+        </div>
+      `
+    };
+
+    // 2. Router
+    const app = document.getElementById('app');
+    const navigate = (path) => {
+      window.location.hash = path;
+    };
+    
+    const router = () => {
+      const path = window.location.hash.replace('#', '') || '/';
+      
+      // Protected routes
+      const protectedRoutes = ['/student', '/farmer', '/bank'];
+      if(protectedRoutes.includes(path) && !DB.currentUser) {
+          navigate('/login');
+          return;
+      }
+      if(DB.currentUser && path !== '/' + DB.currentUser.role && protectedRoutes.includes(path)) {
+          alert("Access Denied: You are not authorized to view this page.");
+          navigate('/' + DB.currentUser.role);
+          return;
+      }
+      
+      app.innerHTML = pages[path] || `<h2>404 - Page Not Found</h2>`;
+      
+      // Post-render actions
+      if (path === '/student') renderStudentDashboard();
+      if (path === '/farmer') renderFarmerDashboard();
+      if (path === '/bank') renderBankDashboard();
+
+      // Update active nav link
+      document.querySelectorAll('.navlink').forEach(link => {
+          link.classList.toggle('active', link.getAttribute('href') === `#${path}`);
+      });
+    };
+    
+    // --- AUTHENTICATION & UI UPDATES ---
+    const updateAuthUI = () => {
+        const container = document.getElementById('auth-container');
+        if (DB.currentUser) {
+            container.innerHTML = `
+                <span class="font-semibold text-slate-700 hidden md:block">Welcome, ${DB.currentUser.name.split(' ')[0]}!</span>
+                <button class="btn px-4 py-2 bg-slate-200 text-slate-800 rounded-lg font-semibold text-sm" onclick="navigate('/' + DB.currentUser.role)">My Portal</button>
+                <button class="btn px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold text-sm" onclick="logout()">Logout</button>
+            `;
+        } else {
+            container.innerHTML = `
+                <button class="btn px-4 py-2 bg-slate-200 text-slate-800 rounded-lg font-semibold text-sm" onclick="navigate('/login')">Sign In</button>
+                <button class="btn px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold text-sm" onclick="navigate('/signup')">Sign Up</button>
+            `;
+        }
+    };
+
+    function signup() {
+        const name = document.getElementById('signup-name').value.trim();
+        const role = document.getElementById('signup-role').value;
+        const pass = document.getElementById('signup-pass').value;
+        const resultEl = document.getElementById('signup-result');
+
+        if (!name || !pass) {
+            resultEl.innerHTML = `<p class="text-red-500">Please fill all fields.</p>`;
+            return;
+        }
+        if (DB.users.find(u => u.name.toLowerCase() === name.toLowerCase())) {
+            resultEl.innerHTML = `<p class="text-red-500">A user with this name already exists.</p>`;
+            return;
+        }
+
+        const newUser = { id: Date.now(), name, role, pass };
+        DB.users.push(newUser);
+        saveState();
+        resultEl.innerHTML = `<p class="text-green-600">Account created successfully! Please sign in.</p>`;
+        setTimeout(() => navigate('/login'), 1500);
+    }
+
+    function login() {
+        const name = document.getElementById('login-name').value.trim();
+        const pass = document.getElementById('login-pass').value;
+        const resultEl = document.getElementById('login-result');
+        const user = DB.users.find(u => u.name.toLowerCase() === name.toLowerCase() && u.pass === pass);
+
+        if (user) {
+            DB.currentUser = user;
+            saveState();
+            updateAuthUI();
+            resultEl.innerHTML = `<p class="text-green-600">Login successful! Redirecting...</p>`;
+            setTimeout(() => navigate('/' + user.role), 1000);
+        } else {
+            resultEl.innerHTML = `<p class="text-red-500">Invalid credentials. Please try again.</p>`;
+        }
+    }
+
+    function logout() {
+        DB.currentUser = null;
+        saveState();
+        updateAuthUI();
+        navigate('/');
+    }
+
+    // --- ROLE-BASED DASHBOARD RENDERING ---
+
+    function renderStudentDashboard() {
+        const user = DB.currentUser;
+        const dashboard = document.getElementById('student-dashboard');
+        const myKycTicket = DB.tickets.find(t => t.by === user.name && t.type === 'KYC');
+        const myScholarshipTicket = DB.tickets.find(t => t.by === user.name && t.type === 'Scholarship');
+
+        let kycStatusHtml = `<p>You have not applied for KYC verification.</p><button class="btn mt-2 bg-emerald-600 text-white px-4 py-2 rounded-lg" onclick="requestKyc()">Request KYC Verification</button>`;
+        if (myKycTicket) {
+            const statusColor = myKycTicket.status === 'Approved' ? 'text-green-600' : (myKycTicket.status === 'Rejected' ? 'text-red-600' : 'text-yellow-600');
+            kycStatusHtml = `<p>Your KYC Application Status: <strong class="${statusColor}">${myKycTicket.status}</strong></p>`;
+        }
+        
+        let scholarshipStatusHtml = `<p>You have not applied for a scholarship.</p><button class="btn mt-2 bg-blue-600 text-white px-4 py-2 rounded-lg" onclick="applyForScholarship()">Apply for Scholarship</button>`;
+        if (myScholarshipTicket) {
+            const statusColor = myScholarshipTicket.status === 'Approved' ? 'text-green-600' : (myScholarshipTicket.status === 'Rejected' ? 'text-red-600' : 'text-yellow-600');
+            scholarshipStatusHtml = `<p>Your Scholarship Status: <strong class="${statusColor}">${myScholarshipTicket.status}</strong></p>`;
+        }
+
+        dashboard.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-50 p-6 rounded-xl border">
+                    <h3 class="font-bold text-xl">KYC Status</h3>
+                    <div class="mt-4">${kycStatusHtml}</div>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-xl border">
+                    <h3 class="font-bold text-xl">Scholarship Status</h3>
+                    <div class="mt-4">${scholarshipStatusHtml}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderFarmerDashboard() {
+        // Simplified version for farmers
+         const dashboard = document.getElementById('farmer-dashboard');
+         dashboard.innerHTML = `
+            <div class="bg-slate-50 p-6 rounded-xl border">
+                <h3 class="font-bold text-xl">Subsidy Status</h3>
+                <p class="mt-2">Your subsidy application status is: <strong class="text-green-600">Approved</strong> (Demo).</p>
+                <button class="btn mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg" onclick="navigate('/dbt')">Check Bank Linking</button>
+            </div>
+         `;
+    }
+
+    function renderBankDashboard() {
+        const dashboard = document.getElementById('bank-dashboard');
+        const kycTickets = DB.tickets.filter(t => t.type === 'KYC' && t.status === 'Pending');
+        const scholarshipTickets = DB.tickets.filter(t => t.type === 'Scholarship' && t.status === 'Pending');
+        
+        dashboard.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-50 p-6 rounded-xl border">
+                    <h3 class="font-bold text-xl flex items-center gap-2">KYC Approval Queue ${kycTickets.length > 0 ? `<span class="notification-badge text-sm bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">${kycTickets.length}</span>` : ''}</h3>
+                    <div class="mt-4 space-y-3">
+                        ${kycTickets.length > 0 ? kycTickets.map(t => `
+                            <div class="p-3 border rounded-lg bg-white flex justify-between items-center">
+                                <span><strong>${t.by}</strong> requests KYC</span>
+                                <div class="flex gap-2">
+                                    <button class="btn bg-green-500 text-white px-3 py-1 rounded text-sm" onclick="processTicket(${t.id}, 'Approved')">Approve</button>
+                                    <button class="btn bg-red-500 text-white px-3 py-1 rounded text-sm" onclick="processTicket(${t.id}, 'Rejected')">Reject</button>
+                                </div>
+                            </div>
+                        `).join('') : '<p>No pending KYC requests.</p>'}
+                    </div>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-xl border">
+                    <h3 class="font-bold text-xl flex items-center gap-2">Scholarship Tickets ${scholarshipTickets.length > 0 ? `<span class="notification-badge text-sm bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">${scholarshipTickets.length}</span>` : ''}</h3>
+                    <div class="mt-4 space-y-3">
+                         ${scholarshipTickets.length > 0 ? scholarshipTickets.map(t => `
+                            <div class="p-3 border rounded-lg bg-white flex justify-between items-center">
+                                <span><strong>${t.by}</strong> applied</span>
+                                <div class="flex gap-2">
+                                    <button class="btn bg-green-500 text-white px-3 py-1 rounded text-sm" onclick="processTicket(${t.id}, 'Approved')">Approve</button>
+                                    <button class="btn bg-red-500 text-white px-3 py-1 rounded text-sm" onclick="processTicket(${t.id}, 'Rejected')">Reject</button>
+                                </div>
+                            </div>
+                        `).join('') : '<p>No pending scholarship tickets.</p>'}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // --- INTERACTIVE ACTIONS ---
+    function requestKyc() {
+        const user = DB.currentUser;
+        if (!DB.tickets.find(t => t.by === user.name && t.type === 'KYC')) {
+            DB.tickets.push({ id: Date.now(), by: user.name, for: 'bank', type: 'KYC', status: 'Pending' });
+            saveState();
+            renderStudentDashboard();
+        }
+    }
+    
+    function applyForScholarship() {
+        const user = DB.currentUser;
+        if (!DB.tickets.find(t => t.by === user.name && t.type === 'Scholarship')) {
+            DB.tickets.push({ id: Date.now(), by: user.name, for: 'bank', type: 'Scholarship', status: 'Pending' });
+            saveState();
+            renderStudentDashboard();
+        }
+    }
+    
+    function processTicket(ticketId, newStatus) {
+        const ticket = DB.tickets.find(t => t.id === ticketId);
+        if (ticket) {
+            ticket.status = newStatus;
+            saveState();
+            renderBankDashboard();
+        }
+    }
+
+    function runDbtCheck() {
+        const resultEl = document.getElementById('dbt-result');
+        const isReady = Math.random() > 0.4;
+        resultEl.innerHTML = `
+            <div class="p-4 rounded-lg ${isReady ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                <h4 class="font-bold">DBT-Ready Status: ${isReady ? 'YES ✅' : 'NO ❌'}</h4>
+                <p class="text-sm mt-2">${isReady ? 'Your linked account at State Bank of India (***1234) is ready to receive payments.' : 'No active DBT-linked account found. Please visit your bank to submit the Aadhaar seeding consent form.'}</p>
+            </div>
+        `;
+    }
+
+    function requestAssistance() {
+        const name = document.getElementById('assist-name').value;
+        const resultEl = document.getElementById('volunteer-result');
+        if(!name) return;
+        resultEl.innerHTML = `<p class="p-4 rounded-lg bg-yellow-100 text-yellow-800">Thank you, ${name}! A request has been sent. A DBT Sahayak will contact you shortly.</p>`;
+    }
+    
+    function signupAsVolunteer() {
+        const name = document.getElementById('volunteer-name').value;
+        const resultEl = document.getElementById('volunteer-result');
+        if(!name) return;
+        resultEl.innerHTML = `<p class="p-4 rounded-lg bg-green-100 text-green-800">Welcome, ${name}! Thank you for signing up to be a volunteer. We will be in touch with training materials.</p>`;
+    }
+
+    // --- INITIALIZATION ---
+    window.addEventListener('hashchange', router);
+    window.addEventListener('load', () => {
+      loadState();
+      updateAuthUI();
+      router();
+    });
+
+  </script>
+</body>
+</html>
